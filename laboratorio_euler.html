@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Método de Euler · Laboratorio interactivo</title>
+<!-- math.js: interpreta la ecuación que escribe el usuario (sin eval) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+<!-- Plotly: gráficas con ejes, títulos y leyendas -->
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root { --azul:#1f4e79; --rojo:#b00020; --verde:#1a7f37; --gris:#f4f6f8; --borde:#d0d7de; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI", system-ui, sans-serif; color:#1b1f23; background:#fff; }
+  header { background:var(--azul); color:#fff; padding:14px 20px; }
+  header h1 { margin:0; font-size:1.4rem; }
+  header p { margin:4px 0 0; font-size:.9rem; opacity:.9; }
+  main { padding:14px 20px; max-width:1300px; margin:0 auto; }
+  fieldset { border:1px solid var(--borde); border-radius:8px; padding:12px; margin:0 0 14px; background:var(--gris); }
+  legend { font-weight:600; color:var(--azul); padding:0 6px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; }
+  label { display:flex; flex-direction:column; font-size:.85rem; gap:3px; }
+  label.linea { flex-direction:row; align-items:center; gap:6px; }
+  input, select { padding:6px 8px; border:1px solid var(--borde); border-radius:6px; font-size:.95rem; font-family:inherit; background:#fff; }
+  .mono { font-family:Consolas, monospace; }
+  .ancho2 { grid-column:span 2; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; border-bottom:2px solid var(--azul); margin-bottom:12px; }
+  .tabs button { background:#e8eef5; border:none; padding:9px 14px; border-radius:8px 8px 0 0; cursor:pointer; font-weight:600; color:var(--azul); }
+  .tabs button.activa { background:var(--azul); color:#fff; }
+  .tab { display:none; }
+  .tab.activa { display:block; }
+  .acciones { margin:10px 0; display:flex; gap:10px; flex-wrap:wrap; }
+  button.ejecutar { background:var(--azul); color:#fff; border:none; padding:9px 18px; border-radius:6px; font-weight:600; cursor:pointer; }
+  button.ejecutar:hover { background:#163a5c; }
+  .salida { background:#fff; border:1px solid var(--borde); border-radius:8px; padding:10px; margin-top:10px; overflow-x:auto; font-size:.9rem; }
+  .error { color:var(--rojo); font-weight:600; white-space:pre-wrap; }
+  .aviso { background:#fff8e1; border-left:4px solid #f0ad4e; padding:8px 12px; margin:10px 0; font-size:.9rem; }
+  table { border-collapse:collapse; font-size:.85rem; width:100%; }
+  th, td { border-bottom:1px solid #e5e5e5; padding:4px 8px; text-align:right; font-variant-numeric:tabular-nums; }
+  th { background:#eef3f8; color:var(--azul); position:sticky; top:0; }
+  td:first-child, th:first-child { text-align:left; }
+  .tabla-scroll { max-height:340px; overflow:auto; }
+  .si { color:var(--verde); font-weight:700; }
+  .no { color:var(--rojo); font-weight:700; }
+  .malla { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:10px; }
+  .ayuda { font-size:.85rem; color:#444; }
+  details { margin-bottom:12px; }
+  summary { cursor:pointer; color:var(--azul); font-weight:600; }
+  .caja-diag { background:#f7fbff; border:1px solid #c9d9ea; border-radius:8px; padding:10px 14px; margin-top:10px; line-height:1.5; }
+  @media (max-width:700px) { .ancho2 { grid-column:auto; } .acciones { flex-direction:column; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Método de Euler · Laboratorio interactivo</h1>
+  <p>Grupo 5 · Ecuaciones Diferenciales 2026-2 · Sirve para cualquier ecuación y′ = f(x, y)</p>
+</header>
+
+<main>
+
+<details>
+  <summary>Cómo se usa (guía rápida)</summary>
+  <ol class="ayuda">
+    <li>En el bloque 1 escriba f(x, y), la condición inicial y el punto final. Si conoce la solución exacta, escríbala también.</li>
+    <li>Elija una pestaña y presione su botón de cálculo. Los resultados aparecen debajo.</li>
+    <li>Use <b>punto decimal</b> (0.2), <b>^</b> para potencias (y^2) y <b>*</b> para multiplicar (2*x). Puede escribir fracciones como 1/4.</li>
+    <li>Si la ecuación tiene un parámetro, escríbalo en "Parámetros" como <span class="mono">tau=2</span> y úselo en f con ese nombre.</li>
+    <li>El paso h debe caber un número exacto de veces entre x inicial y x final. Por ejemplo, con 0 a 2, sirven 0.2, 0.1 o 0.05.</li>
+    <li>Los ejemplos L, B, M, Oscila, Explota y Elige están precargados. Puede modificar cualquier casilla.</li>
+  </ol>
+</details>
+
+<!-- BLOQUE 1: PROBLEMA GENERAL (común a todas las pestañas) -->
+<fieldset>
+  <legend>1. Problema</legend>
+  <div class="grid">
+    <label class="ancho2">Ejemplo precargado
+      <select id="ejemplo"></select>
+    </label>
+    <label class="ancho2">f(x, y) = y′
+      <input id="f" class="mono" value="2 - x - y">
+    </label>
+    <label>Parámetros (opcional), ej.: tau=2
+      <input id="params" class="mono" value="">
+    </label>
+    <label>x inicial
+      <input id="x0" value="0">
+    </label>
+    <label>y(x inicial)
+      <input id="y0" value="1">
+    </label>
+    <label>x final
+      <input id="xf" value="2">
+    </label>
+    <label class="ancho2">Solución exacta y(x) (opcional)
+      <input id="ex" class="mono" value="3 - x - 2*exp(-x)">
+    </label>
+  </div>
+  <p class="ayuda">Funciones disponibles: exp, sin, cos, tan, sqrt, cbrt, log, abs, pi, e. Si deja la solución exacta vacía, las pestañas que la necesitan avisarán.</p>
+</fieldset>
+
+<!-- PESTAÑAS -->
+<nav class="tabs">
+  <button data-tab="t1" class="activa" onclick="mostrar('t1')">1 · Euler</button>
+  <button data-tab="t2" onclick="mostrar('t2')">2 · Error</button>
+  <button data-tab="t3" onclick="mostrar('t3')">3 · Sin solución exacta</button>
+  <button data-tab="t4" onclick="mostrar('t4')">4 · Desconfiar</button>
+  <button data-tab="t5" onclick="mostrar('t5')">5 · Exploración</button>
+</nav>
+
+<!-- PESTAÑA 1: EULER -->
+<section class="tab activa" id="t1">
+  <div class="grid">
+    <label>Método
+      <select id="met1">
+        <option value="euler">Euler</option>
+        <option value="mejorado">Euler mejorado</option>
+      </select>
+    </label>
+    <label>Tamaño de paso h
+      <input id="h1" value="0.2">
+    </label>
+    <label class="linea">
+      <input type="checkbox" id="campo1"> Mostrar campo de direcciones (Entrega 1, 1.3b)
+    </label>
+  </div>
+  <div class="acciones">
+    <button class="ejecutar" onclick="ejecutar(calcular1, 'salida1')">Calcular</button>
+  </div>
+  <div id="graf1"></div>
+  <div id="salida1" class="salida"></div>
+</section>
+
+<!-- PESTAÑA 2: ERROR -->
+<section class="tab" id="t2">
+  <p class="ayuda">Necesita solución exacta. Repite el cálculo con h, h/2, h/4… y mide el error en x final.</p>
+  <div class="grid">
+    <label>Método
+      <select id="met2">
+        <option value="euler">Euler</option>
+        <option value="mejorado">Euler mejorado</option>
+      </select>
+    </label>
+    <label>h inicial
+      <input id="h2" value="0.2">
+    </label>
+    <label>Reducciones a la mitad
+      <input id="niv2" value="4">
+    </label>
+    <label class="linea">
+      <input type="checkbox" id="rel2"> Usar error relativo (para B)
+    </label>
+  </div>
+  <div class="acciones">
+    <button class="ejecutar" onclick="ejecutar(calcular2, 'salida2')">Calcular</button>
+  </div>
+  <div id="graf2"></div>
+  <div id="salida2" class="salida"></div>
+</section>
+
+<!-- PESTAÑA 3: SIN SOLUCIÓN EXACTA -->
+<section class="tab" id="t3">
+  <p class="ayuda">No usa la solución exacta. Estima el error con (y<sub>h/2</sub> − y<sub>h</sub>)/(2<sup>p</sup> − 1) y aplica Richardson. P1 es el valor de y en x final. P2 es el x en que y llega al valor V.</p>
+  <div class="grid">
+    <label>Método
+      <select id="met3">
+        <option value="euler">Euler (orden 1)</option>
+        <option value="mejorado">Euler mejorado (orden 2)</option>
+      </select>
+    </label>
+    <label>h inicial
+      <input id="h3" value="0.1">
+    </label>
+    <label>Reducciones a la mitad
+      <input id="niv3" value="4">
+    </label>
+    <label>Valor V que busca (P2)
+      <input id="V3" value="6">
+    </label>
+    <label>Tolerancia P1
+      <input id="tol1" value="0.002">
+    </label>
+    <label>Tolerancia P2
+      <input id="tol2" value="0.005">
+    </label>
+  </div>
+  <div class="acciones">
+    <button class="ejecutar" onclick="ejecutar(calcular3, 'salida3')">Calcular</button>
+  </div>
+  <div id="graf3"></div>
+  <div id="salida3" class="salida"></div>
+</section>
+
+<!-- PESTAÑA 4: DESCONFIAR -->
+<section class="tab" id="t4">
+  <p class="ayuda">Corre el método con cada h de la lista para ver cómo cambia el comportamiento. El diagnóstico automático revisa estabilidad, explosión y sensibilidad a y(x<sub>0</sub>).</p>
+  <div class="grid">
+    <label class="ancho2">Pasos h (separados por coma)
+      <input id="hs4" class="mono" value="0.25, 0.2, 0.1, 0.05">
+    </label>
+    <label>Método
+      <select id="met4">
+        <option value="euler">Euler</option>
+        <option value="mejorado">Euler mejorado</option>
+      </select>
+    </label>
+    <label>h para el diagnóstico
+      <input id="hdiag4" value="0.25">
+    </label>
+  </div>
+  <div class="acciones">
+    <button class="ejecutar" onclick="ejecutar(calcular4, 'salida4')">Graficar y comparar</button>
+    <button class="ejecutar" onclick="ejecutar(diagnosticar4, 'diag4')">Diagnóstico automático</button>
+  </div>
+  <div id="graf4" class="malla"></div>
+  <div id="salida4" class="salida"></div>
+  <div id="diag4"></div>
+</section>
+
+<!-- PESTAÑA 5: EXPLORACIÓN -->
+<section class="tab" id="t5">
+  <p class="ayuda">Varía un parámetro de f y compara resultados. Ejemplo con el modelo M: parámetro <b>tau</b> con valores 2, 1, 0.5 (el exponente de la ficha).</p>
+  <div class="grid">
+    <label>Nombre del parámetro
+      <input id="param5" class="mono" value="tau">
+    </label>
+    <label class="ancho2">Valores a probar (separados por coma)
+      <input id="valores5" class="mono" value="2, 1, 0.5">
+    </label>
+    <label>Método
+      <select id="met5">
+        <option value="euler">Euler</option>
+        <option value="mejorado" selected>Euler mejorado</option>
+      </select>
+    </label>
+    <label>h
+      <input id="h5" value="0.0125">
+    </label>
+    <label>Valor V (para el instante de cruce)
+      <input id="V5" value="6">
+    </label>
+  </div>
+  <div class="acciones">
+    <button class="ejecutar" onclick="ejecutar(calcular5, 'salida5')">Calcular</button>
+  </div>
+  <div id="graf5"></div>
+  <div id="salida5" class="salida"></div>
+</section>
+
+</main>
+
+<script>
+/* =====================================================================
+   0. UTILIDADES
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+
+// Evita que el texto del usuario rompa el HTML al mostrarlo
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Número con d decimales, o "—" si no es un número finito
+const fmt = (v, d = 6) => (typeof v === 'number' && isFinite(v)) ? v.toFixed(d) : '—';
+const fmtE = v => (typeof v === 'number' && isFinite(v)) ? v.toExponential(3) : '—';
+
+const linspace = (a, b, n) => Array.from({length: n}, (_, i) => a + (b - a) * i / (n - 1));
+const nombreMet = m => m === 'mejorado' ? 'Euler mejorado' : 'Euler';
+const ordenMet = m => m === 'mejorado' ? 2 : 1;
+const sino = ok => ok ? '<span class="si">SÍ</span>' : '<span class="no">no</span>';
+
+// Muestra un error en la caja de salida, en lugar de dejar la página rota
+function ejecutar(fn, salidaId) {
+  try {
+    fn();
+  } catch (e) {
+    $(salidaId).innerHTML = `<p class="error">${esc(e.message)}</p>`;
+  }
+}
+
+// Cambia de pestaña y redibuja las gráficas que estaban ocultas
+function mostrar(id) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('activa', t.id === id));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('activa', b.dataset.tab === id));
+  window.dispatchEvent(new Event('resize'));
+}
+
+// Construye una tabla HTML a partir de encabezados y filas
+function tabla(cab, filas) {
+  return `<div class="tabla-scroll"><table>
+    <thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+    <tbody>${filas.map(f => `<tr>${f.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+// Opciones comunes de las gráficas
+function dibujar(id, trazas, layout = {}) {
+  Plotly.react(id, trazas, Object.assign({
+    template: 'plotly_white',
+    height: 430,
+    margin: {t: 50, r: 20, b: 55, l: 65},
+    legend: {orientation: 'h', y: -0.22}
+  }, layout), {responsive: true, displaylogo: false});
+}
+
+/* =====================================================================
+   1. PROBLEMAS DE EJEMPLO
+   ===================================================================== */
+const EJEMPLOS = [
+  {id:'L', nombre:"L: y′ = 2 − x − y", f:"2 - x - y", par:"", x0:"0", y0:"1", xf:"2", ex:"3 - x - 2*exp(-x)"},
+  {id:'B', nombre:"B: y′ = −y + 2·x·y² (Bernoulli, y(0)=1/4)", f:"-y + 2*x*y^2", par:"", x0:"0", y0:"1/4", xf:"2", ex:"1/(2*x + 2 + 2*exp(x))"},
+  {id:'M', nombre:"M: paracaídas (sin solución exacta)", f:"9.8 - (0.27 + 29.73*(1 - exp(-x/tau)))/80 * y^2", par:"tau=2", x0:"0", y0:"50", xf:"3", ex:""},
+  {id:'O', nombre:"Oscila: y′ = −10(y − x)", f:"-10*(y - x)", par:"", x0:"0", y0:"1", xf:"2", ex:"x - 0.1 + 1.1*exp(-10*x)"},
+  {id:'E', nombre:"Explota: y′ = 1 + y²", f:"1 + y^2", par:"", x0:"0", y0:"0", xf:"2", ex:"tan(x)"},
+  {id:'C', nombre:"Elige: y′ = 3·y^(2/3)", f:"3*cbrt(y)^2", par:"", x0:"0", y0:"0", xf:"1", ex:"x^3"}
+];
+
+// Llena el desplegable y deja cargado el primer ejemplo
+function cargarEjemplos() {
+  const sel = $('ejemplo');
+  sel.add(new Option('— Personalizada —', ''));
+  EJEMPLOS.forEach(e => sel.add(new Option(e.nombre, e.id)));
+  sel.value = 'L';
+  sel.onchange = () => cargarEjemplo(sel.value);
+}
+
+// Copia los datos de un ejemplo a las casillas (no borra nada si es "Personalizada")
+function cargarEjemplo(id) {
+  const e = EJEMPLOS.find(x => x.id === id);
+  if (!e) return;
+  $('f').value = e.f;
+  $('params').value = e.par;
+  $('x0').value = e.x0;
+  $('y0').value = e.y0;
+  $('xf').value = e.xf;
+  $('ex').value = e.ex;
+}
+
+/* =====================================================================
+   2. LECTURA Y COMPILACIÓN DE LA ECUACIÓN
+   ===================================================================== */
+
+// Convierte un texto como "0.2" o "1/4" en un número
+function numero(texto, nombre) {
+  let v;
+  try { v = math.evaluate(String(texto).trim().replace(',', '.')); }
+  catch (e) { v = NaN; }
+  if (typeof v !== 'number' || !isFinite(v)) {
+    throw new Error(`El campo "${nombre}" no es un número válido ("${texto}"). Escriba un número, por ejemplo 0.2 o 1/4.`);
+  }
+  return v;
+}
+
+// Convierte "tau=2, a=3" en {tau: 2, a: 3}
+function leerParametros(txt) {
+  const out = {};
+  txt.split(',').map(s => s.trim()).filter(s => s).forEach(s => {
+    const i = s.indexOf('=');
+    if (i < 0) throw new Error(`Parámetro mal escrito: "${s}". Use la forma nombre=valor, por ejemplo tau=2.`);
+    const nombre = s.slice(0, i).trim();
+    if (!/^[a-zA-Z_]\w*$/.test(nombre)) throw new Error(`Nombre de parámetro no válido: "${nombre}".`);
+    out[nombre] = numero(s.slice(i + 1), nombre);
+  });
+  return out;
+}
+
+// Compila una expresión una sola vez y devuelve una función g(x, y)
+function compilar(txt, pars, nombre) {
+  if (!txt) throw new Error(`Falta escribir ${nombre}.`);
+  let c;
+  try { c = math.compile(txt); }
+  catch (e) {
+    throw new Error(`No pude interpretar ${nombre} = "${txt}".\nRevise paréntesis, operadores y nombres. Detalle: ${e.message}`);
+  }
+  const scope = Object.assign({}, pars, {x: 0, y: 0});
+  return (x, y) => {
+    scope.x = x;
+    scope.y = y;
+    const r = c.evaluate(scope);
+    if (typeof r !== 'number') {
+      throw new Error(`${nombre} no dio un número real. Revise potencias fraccionarias de negativos; para y^(2/3) use cbrt(y)^2.`);
+    }
+    return r;
+  };
+}
+
+// Lee el bloque 1 completo y devuelve todo lo que las pestañas necesitan
+function leerProblema() {
+  const txtF = $('f').value.trim();
+  const pars = leerParametros($('params').value);
+  const x0 = numero($('x0').value, 'x inicial');
+  const y0 = numero($('y0').value, 'y(x inicial)');
+  const xf = numero($('xf').value, 'x final');
+  if (!(xf > x0)) throw new Error('x final debe ser mayor que x inicial.');
+  const txtE = $('ex').value.trim();
+  return {
+    txtF, pars, x0, y0, xf,
+    f: compilar(txtF, pars, 'f(x,y)'),
+    ex: txtE ? compilar(txtE, pars, 'la solución exacta') : null
+  };
+}
+
+/* =====================================================================
+   3. NÚCLEO NUMÉRICO (desde cero, sin funciones que resuelvan EDO)
+   ===================================================================== */
+
+// Calcula cuántos pasos caben exactamente entre x0 y xf
+function pasos(x0, xf, h) {
+  if (!(h > 0)) throw new Error('El paso h debe ser un número positivo.');
+  const n = Math.round((xf - x0) / h);
+  if (n < 1 || Math.abs(n * h - (xf - x0)) > 1e-9 * (xf - x0)) {
+    throw new Error(`El paso h = ${h} no cabe un número exacto de veces en [${x0}, ${xf}]. Pruebe con h = ${(xf - x0) / 10} o ${(xf - x0) / 20}.`);
+  }
+  return n;
+}
+
+// Método de Euler (met = 'euler') o Euler mejorado (met = 'mejorado')
+function resolver(f, x0, y0, h, xf, met) {
+  const n = pasos(x0, xf, h);
+  const xs = [x0], ys = [y0];
+  let y = y0;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * h;
+    const k1 = f(x, y);
+    let yn = y + h * k1;                                   // predictor: Euler
+    if (met === 'mejorado') {
+      yn = y + (h / 2) * (k1 + f(x + h, yn));              // corrector: regla del trapecio
+    }
+    if (!isFinite(yn) || Math.abs(yn) > 1e150) {           // el método se disparó
+      return {xs, ys, dispara: true, xDispara: x + h};
+    }
+    y = yn;
+    xs.push(x + h);
+    ys.push(y);
+  }
+  return {xs, ys, dispara: false};
+}
+
+// Valor de y en x final, o NaN si el método se disparó
+function valorFinal(r) {
+  return r.dispara ? NaN : r.ys[r.ys.length - 1];
+}
+
+// Primer x donde la curva cruza el valor V (interpolación lineal)
+function cruce(xs, ys, V) {
+  for (let i = 0; i < ys.length - 1; i++) {
+    const a = ys[i] - V, b = ys[i + 1] - V;
+    if (a * b <= 0 && a !== b) {
+      return xs[i] + (V - ys[i]) * (xs[i + 1] - xs[i]) / (ys[i + 1] - ys[i]);
+    }
+  }
+  return NaN;
+}
+
+// Error estimado y Richardson a partir de yh (a1) y yh/2 (a2), orden p
+function estimar(a1, a2, p) {
+  const d = Math.pow(2, p) - 1;
+  return {
+    eest: (a2 - a1) / d,
+    rich: (Math.pow(2, p) * a2 - a1) / d
+  };
+}
+
+// Pendiente de la recta de mínimos cuadrados de ln(E) contra ln(h)
+function pendienteLog(hs, E) {
+  const pts = hs.map((h, i) => [Math.log(h), Math.log(E[i])]).filter(([a, b]) => isFinite(a) && isFinite(b));
+  const n = pts.length;
+  if (n < 2) return NaN;
+  const mx = pts.reduce((s, p) => s + p[0], 0) / n;
+  const my = pts.reduce((s, p) => s + p[1], 0) / n;
+  let num = 0, den = 0;
+  pts.forEach(([a, b]) => { num += (a - mx) * (b - my); den += (a - mx) ** 2; });
+  return num / den;
+}
+
+// Trazo de la solución exacta
+function curvaExacta(P, nombre = 'Solución exacta') {
+  const xx = linspace(P.x0, P.xf, 400);
+  const yy = xx.map(x => { try { return P.ex(x); } catch (e) { return NaN; } });
+  return {x: xx, y: yy, mode: 'lines', name: nombre, line: {color: 'red', dash: 'dash', width: 2}};
+}
+
+// Campo de direcciones: segmentos cortos con pendiente f(x, y) en una malla
+function campoDirecciones(P, r) {
+  const fin = r.ys.filter(v => isFinite(v));
+  let lo = Math.min(...fin), hi = Math.max(...fin);
+  if (!(hi > lo)) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.1;
+  lo -= pad; hi += pad;
+
+  const nx = 21, ny = 15;
+  const dx = (P.xf - P.x0) / (nx - 1), dy = (hi - lo) / (ny - 1);
+  const hx = dx * 0.35;
+  const X = [], Y = [];
+  for (let i = 0; i < nx; i++) {
+    for (let j = 0; j < ny; j++) {
+      const x = P.x0 + i * dx, y = lo + j * dy;
+      let s;
+      try { s = P.f(x, y); } catch (e) { continue; }
+      if (!isFinite(s)) continue;
+      const lim = dy * 0.45;                       // evita segmentos que se salen de su celda
+      const sy = Math.max(-lim, Math.min(lim, s * hx));
+      X.push(x - hx, x + hx, null);                // null corta la línea entre segmentos
+      Y.push(y - sy, y + sy, null);
+    }
+  }
+  return {x: X, y: Y, mode: 'lines', name: 'Campo de direcciones',
+          line: {color: '#7a9cc6', width: 1}, hoverinfo: 'skip'};
+}
+
+/* =====================================================================
+   4. PESTAÑA 1: EULER
+   ===================================================================== */
+function calcular1() {
+  const P = leerProblema();
+  const h = numero($('h1').value, 'h');
+  const met = $('met1').value;
+  const r = resolver(P.f, P.x0, P.y0, h, P.xf, met);
+
+  const trazas = [];
+  if ($('campo1').checked) trazas.push(campoDirecciones(P, r));
+  trazas.push({x: r.xs, y: r.ys, mode: 'lines+markers', name: `${nombreMet(met)} (h=${h})`, marker: {size: 5}});
+  if (P.ex) trazas.push(curvaExacta(P));
+  dibujar('graf1', trazas, {title: 'Aproximación de Euler', xaxis: {title: 'x'}, yaxis: {title: 'y'}});
+
+  // Tabla: todas las filas si hay pocas; si no, unas 60 repartidas parejo
+  const n = r.xs.length;
+  const idx = new Set(n <= 60 ? [...Array(n).keys()]
+    : linspace(0, n - 1, 60).map(v => Math.round(v)));
+  const filas = [];
+  [...idx].sort((a, b) => a - b).forEach(i => {
+    const x = r.xs[i], y = r.ys[i];
+    const fila = [i, fmt(x, 4), fmt(y, 6)];
+    if (P.ex) {
+      const ex = P.ex(x), err = Math.abs(ex - y);
+      fila.push(fmt(ex, 6), fmt(err, 6), fmt(100 * err / Math.abs(ex), 2));
+    }
+    filas.push(fila);
+  });
+  const cab = ['n', 'x', 'y aproximada'];
+  if (P.ex) cab.push('y exacta', 'E abs', 'E rel %');
+
+  let html = `<p><b>Pasos:</b> ${n - 1} · <b>Evaluaciones de f:</b> ${(n - 1) * ordenMet(met)} · <b>Valor en x final:</b> ${fmt(valorFinal(r), 6)}</p>`;
+  if (r.dispara) html += `<div class="aviso">La aproximación se disparó cerca de x = ${fmt(r.xDispara, 3)}. Vea la pestaña 4.</div>`;
+  html += tabla(cab, filas);
+  $('salida1').innerHTML = html;
+}
+
+/* =====================================================================
+   5. PESTAÑA 2: ERROR (con solución exacta)
+   ===================================================================== */
+function calcular2() {
+  const P = leerProblema();
+  if (!P.ex) throw new Error('Esta pestaña necesita la solución exacta. Escríbala en el campo "Solución exacta" del bloque 1.');
+  const met = $('met2').value;
+  const h0 = numero($('h2').value, 'h inicial');
+  const niv = Math.round(numero($('niv2').value, 'reducciones'));
+  const rel = $('rel2').checked;
+
+  const exf = P.ex(P.xf);
+  const hs = [], E = [], Y = [];
+  for (let i = 0; i <= niv; i++) {
+    const h = h0 / 2 ** i;
+    const yf = valorFinal(resolver(P.f, P.x0, P.y0, h, P.xf, met));
+    let e = Math.abs(exf - yf);
+    if (rel) e = e / Math.abs(exf);
+    hs.push(h); E.push(e); Y.push(yf);
+  }
+
+  // Filas: h, y_h, error, cociente E(h)/E(h/2) y pendiente log2 del cociente
+  const filas = hs.map((h, i) => {
+    const q = i + 1 < hs.length ? E[i] / E[i + 1] : NaN;
+    return [fmt(h, 5), fmt(Y[i], 6), fmtE(E[i]), fmt(q, 5), fmt(isFinite(q) ? Math.log2(q) : NaN, 4)];
+  });
+
+  const m = pendienteLog(hs, E);
+  const p = ordenMet(met);
+
+  // Gráfica log-log con una recta de referencia de pendiente p
+  const ref = hs.map(h => E[0] * (h / hs[0]) ** p);
+  dibujar('graf2', [
+    {x: hs, y: E, mode: 'lines+markers', name: rel ? 'Error relativo' : 'Error absoluto'},
+    {x: hs, y: ref, mode: 'lines', name: `Pendiente de referencia ${p}`, line: {dash: 'dot', color: 'gray'}}
+  ], {title: 'Error contra h (escala log-log)', xaxis: {title: 'h', type: 'log'}, yaxis: {title: 'Error', type: 'log'}});
+
+  $('salida2').innerHTML =
+    `<p><b>Valor exacto en x = ${P.xf}:</b> ${fmt(exf, 6)}</p>` +
+    tabla(['h', 'y_h(x final)', 'Error', 'E(h)/E(h/2)', 'Pendiente log₂'], filas) +
+    `<p><b>Pendiente global (ajuste log-log):</b> ${fmt(m, 4)} → el error se comporta como h<sup>${fmt(m, 2)}</sup>. ` +
+    `Para ${nombreMet(met)} se espera ${p}.</p>`;
+}
+
+/* =====================================================================
+   6. PESTAÑA 3: SIN SOLUCIÓN EXACTA (estimación y Richardson)
+   ===================================================================== */
+function calcular3() {
+  const P = leerProblema();
+  const met = $('met3').value, p = ordenMet(met);
+  const h0 = numero($('h3').value, 'h inicial');
+  const niv = Math.round(numero($('niv3').value, 'reducciones'));
+  const V = numero($('V3').value, 'V');
+  const tol1 = numero($('tol1').value, 'tolerancia P1');
+  const tol2 = numero($('tol2').value, 'tolerancia P2');
+
+  // Una fila por cada paso h, h/2, h/4… con P1 (y en x final) y P2 (x cuando y = V)
+  const filas = [];
+  for (let i = 0; i <= niv; i++) {
+    const h = h0 / 2 ** i;
+    const r = resolver(P.f, P.x0, P.y0, h, P.xf, met);
+    filas.push({h, yT: valorFinal(r), tV: r.dispara ? NaN : cruce(r.xs, r.ys, V), r});
+  }
+
+  // Cada pareja (h, h/2) da el error estimado del paso más fino
+  const cuerpo = [];
+  for (let i = 1; i < filas.length; i++) {
+    const a = filas[i - 1], b = filas[i];
+    const e1 = estimar(a.yT, b.yT, p), e2 = estimar(a.tV, b.tV, p);
+    cuerpo.push([
+      fmt(b.h, 5), fmt(b.yT, 5), fmt(Math.abs(e1.eest), 5), fmt(e1.rich, 5), sino(Math.abs(e1.eest) < tol1),
+      fmt(b.tV, 5), fmt(Math.abs(e2.eest), 5), fmt(e2.rich, 5), sino(Math.abs(e2.eest) < tol2)
+    ]);
+  }
+
+  const ultimo = filas[filas.length - 1];
+  const gr = ultimo.r;
+  dibujar('graf3', [
+    {x: gr.xs, y: gr.ys, mode: 'lines', name: `${nombreMet(met)} (h = ${fmt(ultimo.h, 5)})`},
+    {x: [P.x0, P.xf], y: [V, V], mode: 'lines', name: `y = ${V}`, line: {dash: 'dot', color: 'black'}}
+  ], {title: 'Trayectoria con el paso más fino', xaxis: {title: 'x'}, yaxis: {title: 'y'}});
+
+  $('salida3').innerHTML =
+    `<p>Cada fila compara y_h/2 con y_h. <b>¿tol?</b> indica si el error estimado del paso h/2 cumple la tolerancia.</p>` +
+    tabla(['h/2', 'P1: y(x final)', 'Eest', 'Richardson', '¿tol?', 'P2: x cuando y = V', 'Eest', 'Richardson', '¿tol?'], cuerpo) +
+    `<p><b>Último resultado:</b> P1 ≈ ${fmt(ultimo.yT, 5)} (Richardson ${fmt(estimar(filas[niv - 1 >= 0 ? niv - 1 : 0].yT, ultimo.yT, p).rich, 5)}) · ` +
+    `P2 ≈ ${fmt(ultimo.tV, 5)}.</p>` +
+    `<p class="ayuda">Si ninguna fila cumple la tolerancia, reduzca h o aumente las reducciones.</p>`;
+}
+
+/* =====================================================================
+   7. PESTAÑA 4: DESCONFIAR (casos críticos y diagnóstico)
+   ===================================================================== */
+function calcular4() {
+  const P = leerProblema();
+  const met = $('met4').value;
+  const hs = $('hs4').value.split(',').map(s => numero(s, 'h'));
+
+  const cont = $('graf4');
+  cont.innerHTML = '';
+  const resumen = [];
+
+  hs.forEach((h, i) => {
+    const div = document.createElement('div');
+    div.id = `g4_${i}`;
+    cont.appendChild(div);
+
+    let r;
+    try { r = resolver(P.f, P.x0, P.y0, h, P.xf, met); }
+    catch (e) {
+      div.innerHTML = `<p class="error">${esc(e.message)}</p>`;
+      return;
+    }
+
+    const trazas = [{x: r.xs, y: r.ys, mode: 'lines+markers', name: nombreMet(met), marker: {size: 4}}];
+    if (P.ex) trazas.push(curvaExacta(P, 'Exacta'));
+    dibujar(div.id, trazas, {
+      title: `h = ${h}`, height: 300,
+      xaxis: {title: 'x'}, yaxis: {title: 'y'},
+      margin: {t: 40, r: 15, b: 45, l: 55}
+    });
+
+    const estado = r.dispara
+      ? `<span class="no">SE DISPARÓ cerca de x = ${fmt(r.xDispara, 3)}</span>`
+      : `valor final = ${fmt(valorFinal(r), 6)}`;
+    const exacto = P.ex ? ` · exacta = ${fmt(P.ex(P.xf), 6)}` : '';
+    resumen.push(`<b>h = ${h}:</b> ${estado}${exacto}`);
+  });
+
+  $('salida4').innerHTML = resumen.join('<br>') +
+    `<p class="ayuda">Si la exacta tiene una asíntota (como tan x), solo es válida antes de esa singularidad.</p>`;
+}
+
+// Diagnóstico numérico: estabilidad, explosión y sensibilidad (señales, no pruebas)
+function diagnosticar4() {
+  const P = leerProblema();
+  const met = $('met4').value;
+  const h = numero($('hdiag4').value, 'h para el diagnóstico');
+  const out = [];
+
+  // Trayectoria fina de referencia (4000 pasos) para revisar todo el intervalo
+  const hf = (P.xf - P.x0) / 4000;
+  const fino = resolver(P.f, P.x0, P.y0, hf, P.xf, 'euler');
+
+  // 1. Explosión o crecimiento grande
+  if (fino.dispara) {
+    out.push(`<b>Explosión:</b> la aproximación supera 10<sup>150</sup> cerca de x ≈ ${fmt(fino.xDispara, 3)}. ` +
+             `Puede ser un paso demasiado grande o una singularidad real de la solución. Confírmelo con la teoría.`);
+  } else {
+    const mx = Math.max(...fino.ys.map(Math.abs));
+    if (mx > 1e6) out.push(`<b>Crecimiento grande:</b> la solución llega a ≈ ${fmtE(mx)}. Revise si hay una singularidad.`);
+    else out.push(`<b>Explosión:</b> no se detecta; la solución se mantiene en rango (máximo ≈ ${fmt(mx, 3)}).`);
+  }
+
+  // 2. Estabilidad: derivada parcial ∂f/∂y a lo largo de la solución
+  const d = 1e-6;
+  let lam = Infinity;
+  fino.xs.forEach((x, i) => {
+    const y = fino.ys[i];
+    const fy = (P.f(x, y + d) - P.f(x, y - d)) / (2 * d);
+    if (isFinite(fy) && fy < lam) lam = fy;
+  });
+  if (lam < 0) {
+    const hEst = 2 / (-lam), hOsc = 1 / (-lam);
+    out.push(`<b>Estabilidad:</b> el valor más negativo de ∂f/∂y es ≈ ${fmt(lam, 3)}. ` +
+             `Euler es estable para h &lt; ${fmt(hEst, 4)} y cambia de signo en cada paso para h &gt; ${fmt(hOsc, 4)}.`);
+    if (h > hEst) out.push(`<span class="no">Su h = ${h} supera el límite de estabilidad: el método se dispara.</span>`);
+    else if (h > hOsc) out.push(`<span class="no">Su h = ${h} supera ${fmt(hOsc, 4)}: el error oscila de signo.</span>`);
+    else out.push(`Su h = ${h} está dentro del rango estable.`);
+  } else {
+    out.push('<b>Estabilidad:</b> ∂f/∂y no es negativa a lo largo de la solución; no aparece la oscilación típica de Euler.');
+  }
+
+  // 3. Sensibilidad: cambio de 1e-6 en y(x0) frente al valor final
+  const a = valorFinal(resolver(P.f, P.x0, P.y0, h, P.xf, met));
+  const b = valorFinal(resolver(P.f, P.x0, P.y0 + 1e-6, h, P.xf, met));
+  const dif = Math.abs(a - b);
+  if (!isFinite(dif)) {
+    out.push('<b>Sensibilidad:</b> no se pudo comparar porque la aproximación se disparó.');
+  } else if (dif > 1e-3) {
+    out.push(`<b>Sensibilidad:</b> un cambio de 10<sup>-6</sup> en y(x<sub>0</sub>) cambia el valor final en ${fmtE(dif)}. ` +
+             `Revise la unicidad con el teorema de existencia y unicidad (¿es ∂f/∂y continua?).`);
+  } else {
+    out.push(`<b>Sensibilidad:</b> un cambio de 10<sup>-6</sup> en y(x<sub>0</sub>) cambia el valor final solo en ${fmtE(dif)}. No hay señal de dependencia fuerte.`);
+  }
+
+  $('diag4').innerHTML = `<div class="caja-diag"><b>Diagnóstico automático (h = ${h}, ${nombreMet(met)})</b><br>` +
+    out.map(t => `• ${t}`).join('<br>') +
+    `<br><i>Estas son señales numéricas, no pruebas. La conclusión final debe confirmarse con la teoría.</i></div>`;
+}
+
+/* =====================================================================
+   8. PESTAÑA 5: EXPLORACIÓN DE UN PARÁMETRO
+   ===================================================================== */
+function calcular5() {
+  const P = leerProblema();
+  const nombre = $('param5').value.trim();
+  if (!/^[a-zA-Z_]\w*$/.test(nombre)) throw new Error(`Nombre de parámetro no válido: "${nombre}".`);
+  if (!new RegExp(`\\b${nombre}\\b`).test(P.txtF)) {
+    throw new Error(`El parámetro "${nombre}" no aparece en f(x,y). Revise el nombre o cambie el problema.`);
+  }
+  const vals = $('valores5').value.split(',').map(s => s.trim()).filter(s => s)
+    .map(s => numero(s, 'valor del parámetro'));
+  const met = $('met5').value;
+  const h = numero($('h5').value, 'h');
+  const V = numero($('V5').value, 'V');
+
+  const trazas = [], filas = [];
+  vals.forEach(v => {
+    // Se recompila f con el nuevo valor del parámetro
+    const pars = Object.assign({}, P.pars, {[nombre]: v});
+    const f = compilar(P.txtF, pars, 'f(x,y)');
+    const r = resolver(f, P.x0, P.y0, h, P.xf, met);
+
+    // Mínimo y máximo de f a lo largo de la solución (p. ej., el frenazo más fuerte)
+    let mn = Infinity, mx = -Infinity;
+    r.xs.forEach((x, i) => {
+      const dv = f(x, r.ys[i]);
+      if (dv < mn) mn = dv;
+      if (dv > mx) mx = dv;
+    });
+
+    filas.push([
+      `${nombre} = ${v}`,
+      fmt(valorFinal(r), 5),
+      fmt(r.dispara ? NaN : cruce(r.xs, r.ys, V), 4),
+      fmt(mn, 3),
+      fmt(mx, 3)
+    ]);
+    trazas.push({x: r.xs, y: r.ys, mode: 'lines', name: `${nombre} = ${v}`});
+  });
+
+  trazas.push({x: [P.x0, P.xf], y: [V, V], mode: 'lines', name: `y = ${V}`, line: {dash: 'dot', color: 'black'}});
+  dibujar('graf5', trazas, {title: `Efecto de ${nombre}`, xaxis: {title: 'x'}, yaxis: {title: 'y'}});
+
+  $('salida5').innerHTML =
+    tabla(['Caso', 'y(x final)', 'x cuando y = V', 'Mínimo de f(x,y)', 'Máximo de f(x,y)'], filas) +
+    `<p class="ayuda">Si y′ es una aceleración, el mínimo de f es el frenazo más fuerte. ` +
+    `En el paracaídas, divida ese valor entre 9.8 para obtener las g.</p>`;
+}
+
+/* =====================================================================
+   9. ARRANQUE
+   ===================================================================== */
+function iniciar() {
+  if (typeof math === 'undefined' || typeof Plotly === 'undefined') {
+    document.querySelector('main').insertAdjacentHTML('afterbegin',
+      '<p class="error">No se cargaron las librerías (math.js o Plotly). Revise la conexión a internet y recargue la página.</p>');
+    return;
+  }
+  cargarEjemplos();
+  ejecutar(calcular1, 'salida1');
+}
+iniciar();
+</script>
+
+</body>
+</html>
